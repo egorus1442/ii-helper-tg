@@ -1,6 +1,9 @@
 """Query classifier to determine which AI model to use."""
 import re
 from enum import Enum
+import aiohttp
+from typing import Optional
+import config
 
 
 class QueryType(Enum):
@@ -11,7 +14,18 @@ class QueryType(Enum):
 
 
 class QueryClassifier:
-    """Classifies user queries to route to appropriate AI model."""
+    """Classifies user queries to route to appropriate AI model using AI."""
+    
+    CLASSIFICATION_PROMPT = """Определи тип запроса пользователя и ответь ТОЛЬКО одним словом: search, complex или casual.
+
+Типы запросов:
+- search: Поиск информации в интернете, актуальные данные, новости, погода, факты, статистика
+- complex: Написание кода, решение задач, математика, создание чего-либо, детальные объяснения, анализ
+- casual: Обычный разговор, приветствия, простые вопросы, общение
+
+Запрос пользователя: {query}
+
+Ответь ТОЛЬКО одним словом (search/complex/casual):"""
     
     # Keywords for search queries
     SEARCH_KEYWORDS = [
@@ -107,6 +121,55 @@ class QueryClassifier:
         r'\bmath',
         r'\bphysics\b',
     ]
+    
+    @staticmethod
+    async def classify_with_ai(text: str) -> QueryType:
+        """
+        Classify query using AI (fast Gemini model).
+        
+        Args:
+            text: User message text
+            
+        Returns:
+            QueryType enum
+        """
+        try:
+            headers = {
+                "Authorization": f"Bearer {config.OPENROUTER_API_KEY}",
+                "Content-Type": "application/json",
+            }
+            
+            payload = {
+                "model": config.GEMINI_MODEL,  # Gemini 2.5 Flash Lite for classification
+                "messages": [
+                    {"role": "user", "content": QueryClassifier.CLASSIFICATION_PROMPT.format(query=text)}
+                ],
+                "max_tokens": 10,
+            }
+            
+            async with aiohttp.ClientSession() as session:
+                async with session.post(
+                    f"{config.OPENROUTER_BASE_URL}/chat/completions",
+                    headers=headers,
+                    json=payload,
+                    timeout=aiohttp.ClientTimeout(total=5)
+                ) as response:
+                    if response.status == 200:
+                        data = await response.json()
+                        result = data["choices"][0]["message"]["content"].strip().lower()
+                        
+                        if "search" in result:
+                            return QueryType.SEARCH
+                        elif "complex" in result:
+                            return QueryType.COMPLEX
+                        else:
+                            return QueryType.CASUAL
+        except Exception:
+            # Fallback to rule-based if AI fails
+            pass
+        
+        # Fallback to rule-based classification
+        return QueryClassifier.classify(text)
     
     @staticmethod
     def classify(text: str) -> QueryType:

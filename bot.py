@@ -133,8 +133,8 @@ async def handle_message(update: Update, context: ContextTypes.DEFAULT_TYPE) -> 
         # Send typing action
         await context.bot.send_chat_action(chat_id=message.chat_id, action=ChatAction.TYPING)
         
-        # Classify query type
-        query_type = classifier.classify(user_message)
+        # Classify query type using AI
+        query_type = await classifier.classify_with_ai(user_message)
         
         # Map query type to model name for logging
         model_names = {
@@ -171,8 +171,13 @@ async def handle_message(update: Update, context: ContextTypes.DEFAULT_TYPE) -> 
         footer = f"\n\n💡 {usage_info['model_name']} | {cost_str}"
         full_response = response + footer
         
-        # Send response
-        await message.reply_text(full_response)
+        # Send response with Markdown formatting
+        try:
+            await message.reply_text(full_response, parse_mode='Markdown')
+        except Exception as e:
+            # If Markdown parsing fails, try without formatting
+            logger.warning(f"Markdown parsing failed: {e}, sending without formatting")
+            await message.reply_text(full_response)
         logger.info(f"Response sent | Tokens: {usage_info['input_tokens']}→{usage_info['output_tokens']} | Cost: {cost_str} (${cost_usd:.6f})")
         logger.info("Response sent successfully")
         

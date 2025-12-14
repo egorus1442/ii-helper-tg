@@ -12,9 +12,26 @@ class OpenRouterClient:
     CASUAL_SYSTEM_PROMPT = (
         "Ты дружелюбный AI-помощник в чате близких друзей: Димы, Ромы и Егора. "
         "Они вместе учились до 11 класса и очень дружны. Сейчас они на 3м курсе университета. "
-        "Отвечай в неформальном, дружеском стиле, как друг в компании. Можно с матом, но уместно."
+        "Отвечай в неформальном, дружеском стиле, как друг в компании. Можно с матом, но уместно. "
         "Делай ответы КОРОТКИМИ - одно предложение или даже одно слово, когда это возможно. "
         "Не будь слишком формальным. Будь лаконичным и естественным. "
+        "Отвечай на русском языке."
+    )
+    
+    SEARCH_SYSTEM_PROMPT = (
+        "Ты помощник для поиска информации в интернете. "
+        "Отвечай КРАТКО и по делу. Предоставляй актуальную информацию. "
+        "Если есть источники - указывай их. "
+        "Не используй слишком длинные объяснения - пользователь хочет быстрый ответ. "
+        "Отвечай на русском языке."
+    )
+    
+    COMPLEX_SYSTEM_PROMPT = (
+        "Ты опытный помощник для решения сложных задач. "
+        "Отвечай ЧЕТКО и СТРУКТУРИРОВАННО. Будь лаконичен, но полон. "
+        "Для кода используй форматирование с ```язык. "
+        "Для формул используй понятную запись. "
+        "Объясняй просто, без лишней воды. "
         "Отвечай на русском языке."
     )
     
@@ -63,9 +80,14 @@ class OpenRouterClient:
         # Build messages array
         messages = conversation_history.copy()
         
-        # Add system prompt for casual chat
-        if query_type == QueryType.CASUAL and not any(msg.get("role") == "system" for msg in messages):
-            messages.insert(0, {"role": "system", "content": self.CASUAL_SYSTEM_PROMPT})
+        # Add appropriate system prompt based on query type
+        if not any(msg.get("role") == "system" for msg in messages):
+            if query_type == QueryType.CASUAL:
+                messages.insert(0, {"role": "system", "content": self.CASUAL_SYSTEM_PROMPT})
+            elif query_type == QueryType.SEARCH:
+                messages.insert(0, {"role": "system", "content": self.SEARCH_SYSTEM_PROMPT})
+            elif query_type == QueryType.COMPLEX:
+                messages.insert(0, {"role": "system", "content": self.COMPLEX_SYSTEM_PROMPT})
         
         messages.append({"role": "user", "content": user_message})
         
